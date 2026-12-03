@@ -1,6 +1,6 @@
 const http=require("http"),fs=require("fs"),path=require("path");
 try{fs.readFileSync(".env","utf8").split("\n").forEach(l=>{const m=l.match(/^\s*([A-Z_]+)\s*=\s*(.*)\s*$/);if(m&&!process.env[m[1]])process.env[m[1]]=m[2]})}catch{}
-const PORT=process.env.PORT||3000,KEY=process.env.ANTHROPIC_API_KEY,MODEL=process.env.MODEL||"claude-sonnet-5-5";
+const PORT=process.env.PORT||3000,KEY=process.env.GEMINI_API_KEY,MODEL=process.env.GEMINI_MODEL||"gemini-3.8-flash";
 
 // Each platform has its OWN structure. Instagram has a caption, YouTube has a description, etc.
 const P={
@@ -48,12 +48,13 @@ Base the copy on what is actually in the content. If the file's shape does not s
 Base time slots (audience local time) to adapt: ${JSON.stringify(p.times)}. Adjust them for the audience, goal and format, and explain each in under 14 words.
 Return ONLY JSON: {"detected":"2 sentences on what the content shows or sounds like","fields":[{"label":"...","value":"..."}],"times":[{"day":"Tue","time":"11:00-13:00","why":"..."}],"tips":["4 to 6 specific, actionable tips"],"score":{"hook":0-10,"clarity":0-10,"notes":"one sentence"}}
 Be specific. No fake statistics.`;
- const content=[];
- ((m&&m.frames)||[]).slice(0,5).forEach(f=>{const mm=/^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/.exec(f);if(mm)content.push({type:"image",source:{type:"base64",media_type:"image/jpeg",data:mm[1]}})});
- content.push({type:"text",text:prompt});
- const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",signal:AbortSignal.timeout(90000),headers:{"content-type":"application/json","x-api-key":KEY,"anthropic-version":"2023-06-01"},body:JSON.stringify({model:MODEL,max_tokens:2000,messages:[{role:"user",content}]})});
- if(!r.ok)throw new Error("api "+r.status);
- const d=await r.json(),t=d.content.filter(x=>x.type==="text").map(x=>x.text).join("");
+ const parts=[];
+ ((m&&m.frames)||[]).slice(0,5).forEach(f=>{const mm=/^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/.exec(f);if(mm)parts.push({inline_data:{mime_type:"image/jpeg",data:mm[1]}})});
+ parts.push({text:prompt});
+ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`,{method:"POST",signal:AbortSignal.timeout(90000),headers:{"content-type":"application/json","x-goog-api-key":KEY},body:JSON.stringify({contents:[{parts}],generationConfig:{responseMimeType:"application/json"}})});
+ if(!r.ok){let msg="";try{msg=(await r.json()).error.message}catch{}
+  throw new Error(r.status===404?`Model "${MODEL}" not found. Set GEMINI_MODEL in .env to a current Flash model from ai.google.dev.`:r.status===429?"Gemini free limit reached for now. Wait a minute or try tomorrow.":r.status===400||r.status===403?"Gemini rejected the request. Check GEMINI_API_KEY. "+msg.slice(0,120):"Gemini error "+r.status)}
+ const d=await r.json(),t=((((d.candidates||[])[0]||{}).content||{}).parts||[]).map(x=>x.text||"").join("");
  return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
 }
 
@@ -62,11 +63,11 @@ async function analyze(a){
  if(!P[a.platform])throw new Error("Choose a platform");
  if(!a.topic&&m&&m.name)a.topic=String(m.name).replace(/\.[^.]+$/,"").replace(/[_-]+/g," ");
  if(!a.topic)throw new Error("Upload a file or add a short note");
- let out,source="template";
- if(KEY){try{out=await ai(a,m);source="ai"}catch(e){console.error("AI failed:",e.message)}}
+ let out,source="template",warning="";
+ if(KEY){try{out=await ai(a,m);source="ai"}catch(e){warning=e.message;console.error("AI failed:",e.message)}}
  if(!out){const p=P[a.platform];out={fields:template(a,m),times:p.times.map(([day,time,why])=>({day,time,why})),tips:["Post when your audience is online, then reply to every comment in the first hour.","Make the first second or first line carry the whole promise.","Keep one clear call to action: save, follow, or comment."]}}
  const p=P[a.platform];
- return{...out,platform:p.name,frequency:p.freq,source,timezone:a.timezone};
+ return{...out,platform:p.name,frequency:p.freq,source,warning,timezone:a.timezone};
 }
 
 const types={".html":"text/html",".css":"text/css",".js":"text/javascript"};
@@ -80,4 +81,4 @@ http.createServer(async(req,res)=>{
  const f=path.join(__dirname,"public",req.url==="/"?"index.html":path.normalize(req.url.split("?")[0]).replace(/^(\.\.[\/\\])+/,""));
  if(!f.startsWith(path.join(__dirname,"public")))return res.writeHead(403).end();
  fs.readFile(f,(e,d)=>e?res.writeHead(404).end("Not found"):res.writeHead(200,{"content-type":types[path.extname(f)]||"application/octet-stream"}).end(d));
-}).listen(PORT,()=>console.log(`Post Planner running at http://localhost:${PORT} (${KEY?"AI mode":"template mode, no API key"})`));
+}).listen(PORT,()=>console.log(`Post Planner running at http://localhost:${PORT} (${KEY?"Gemini AI mode, model "+MODEL:"template mode, no GEMINI_API_KEY"})`));
