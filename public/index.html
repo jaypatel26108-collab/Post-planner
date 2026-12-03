@@ -134,7 +134,7 @@ function card(title,copy){
 function render(r){
  const out=$("out");out.textContent="";
  const top=document.createElement("p");top.className="note";
- top.textContent=`${r.platform} · ${r.source==="ai"?"AI-generated":"template mode (add an API key for AI output)"}`;
+ top.textContent=`${r.platform} · ${r.source==="ai"?"AI-generated":"template mode (add a free Gemini key for AI output)"}`+(r.warning?` · ${r.warning}`:"");
  out.appendChild(top);
  if(r.detected){const c=card("What I found in your content",null);const p=document.createElement("p");p.className="val";p.textContent=r.detected;c.appendChild(p);out.appendChild(c)}
  if(r.score){const c=card("Quick score",null);const p=document.createElement("p");p.className="val";p.textContent=`Hook ${r.score.hook}/10 · Clarity ${r.score.clarity}/10\n${r.score.notes||""}`;c.appendChild(p);out.appendChild(c)}
