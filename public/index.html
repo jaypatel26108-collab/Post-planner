@@ -1,1 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Post Planner</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#16181d;--mut:#6a6f7a;--line:#e3e1da;--acc:#4f46e5;--accink:#fff;--chip:#eef0ff}
+@media (prefers-color-scheme:dark){:root{--bg:#111317;--card:#1a1d23;--ink:#eceef2;--mut:#9aa0ac;--line:#2a2e37;--acc:#8b85ff;--accink:#0e0f14;--chip:#252845}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:700px;margin:0 auto;padding:20px 16px 56px}
+h1{font-size:26px;margin:8px 0 4px;letter-spacing:-.02em}
+.sub{color:var(--mut);margin:0 0 18px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 6px}
+label:first-child{margin-top:0}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.pill{border:1px solid var(--line);background:transparent;color:var(--ink);padding:8px 12px;border-radius:999px;font:inherit;font-size:14px;cursor:pointer}
+.pill[aria-pressed="true"]{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+textarea,input{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 12px;font:inherit}
+textarea{min-height:70px;resize:vertical}
+.go{width:100%;margin-top:18px;padding:14px;border:0;border-radius:12px;background:var(--acc);color:var(--accink);font:inherit;font-weight:700;cursor:pointer}
+.go:disabled{opacity:.6;cursor:wait}
+.hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px}
+.hd h2{font-size:12px;margin:0;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.copy{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer}
+.val{white-space:pre-wrap;margin:0;word-break:break-word}
+.slot{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.slot:first-of-type{border-top:0}
+.day{min-width:96px}
+.day b{display:block}
+.day span{color:var(--mut);font-size:13px}
+.note{font-size:13px;color:var(--mut)}
+.err{color:#d13b3b;font-size:14px}
+ul{margin:0;padding-left:20px}
+li{margin:4px 0}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;cursor:pointer;color:var(--mut)}
+.drop img{max-width:100%;max-height:180px;border-radius:8px;margin-top:10px}
+.badge{display:inline-block;background:var(--chip);border-radius:999px;padding:2px 10px;font-size:12px;margin-left:6px}
+</style>
+</head>
+<body>
+<main>
+<h1>Post Planner</h1>
+<p class="sub">Answer a few quick questions. Get copy built for that platform's own structure, plus the best times to post.</p>
 
+<div class="card">
+<label>Upload your content (photo, video or music)</label>
+<div class="drop" id="drop"><input id="file" type="file" accept="image/*,video/*,audio/*" hidden><div id="dropText">Tap to choose a file, or drop it here</div><div id="preview"></div></div>
+<label>Platform</label>
+<div class="row" id="platform"></div>
+<label for="topic">Anything to add? (optional)</label>
+<textarea id="topic" placeholder="e.g. what it is about, the song name, the offer"></textarea>
+<label>Main goal</label>
+<div class="row" id="goal"></div>
+<label>Format</label>
+<div class="row" id="format"></div>
+<label for="audience">Who is it for?</label>
+<input id="audience" type="text" placeholder="e.g. students preparing for tech interviews">
+<label for="timezone">Where is your audience? (timezone or country)</label>
+<input id="timezone" type="text">
+<label>Tone</label>
+<div class="row" id="tone"></div>
+<label for="language">Language</label>
+<input id="language" type="text" value="English">
+<button class="go" id="go">Analyse and generate</button>
+<div id="status" class="note" style="margin-top:8px"></div>
+</div>
+
+<div id="out"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const OPT={
+ platform:[["instagram","Instagram"],["youtube","YouTube"],["shorts","YT Shorts"],["tiktok","TikTok"],["linkedin","LinkedIn"],["x","X"]],
+ goal:["More reach","More followers","Sales or leads","Website clicks"],
+ format:["Short video","Long video","Photo","Carousel or text"],
+ tone:["Educational","Curiosity hook","Beginner-friendly","Bold and punchy"]
+};
+const S={platform:"instagram",goal:"More reach",format:"Short video",tone:"Educational"};
+for(const k in OPT){
+ const draw=()=>{const el=$(k);el.textContent="";OPT[k].forEach(o=>{const v=Array.isArray(o)?o[0]:o,l=Array.isArray(o)?o[1]:o;
+  const b=document.createElement("button");b.type="button";b.className="pill";b.textContent=l;b.setAttribute("aria-pressed",S[k]===v);
+  b.onclick=()=>{S[k]=v;draw()};el.appendChild(b)})};draw();
+}
+let MEDIA=null;
+const once=(el,ev)=>new Promise((res,rej)=>{el.addEventListener(ev,res,{once:true});el.addEventListener("error",()=>rej(new Error("Your browser cannot read this file")),{once:true});setTimeout(()=>rej(new Error("Timed out reading the file")),12000)});
+const shot=(src,w,h)=>{const k=Math.min(1,768/Math.max(w,h)),c=document.createElement("canvas");c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext("2d").drawImage(src,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.72)};
+async function analyseAudio(file){
+ const ctx=new(window.AudioContext||window.webkitAudioContext)();
+ const buf=await ctx.decodeAudioData(await file.arrayBuffer());ctx.close();
+ const d=buf.getChannelData(0),sr=buf.sampleRate,n=d.length;
+ let sum=0,zc=0;for(let i=0;i<n;i++){sum+=d[i]*d[i];if(i&&(d[i]>=0)!==(d[i-1]>=0))zc++}
+ const win=Math.floor(sr/100),env=[];for(let i=0;i+win<=n;i+=win){let e=0;for(let j=0;j<win;j++)e+=d[i+j]*d[i+j];env.push(Math.sqrt(e/win))}
+ const on=env.map((v,i)=>i?Math.max(0,v-env[i-1]):0);
+ let best=0,bpm=0;for(let b=70;b<=180;b++){const lag=Math.round(6000/b);let e=0;for(let i=lag;i<on.length;i++)e+=on[i]*on[i-lag];if(e>best){best=e;bpm=b}}
+ return{duration:+buf.duration.toFixed(1),bpm,loudnessDb:+(20*Math.log10(Math.sqrt(sum/n)||1e-6)).toFixed(1),avgFreqHz:Math.round(zc/(n/sr)/2)};
+}
+async function load(file){
+ MEDIA=null;const pv=$("preview");pv.textContent="";$("dropText").textContent="Reading "+file.name+"…";$("go").disabled=true;
+ try{
+  const url=URL.createObjectURL(file),m={name:file.name,size:file.size,frames:[]};
+  if(file.type.startsWith("image/")){
+   m.kind="photo";const im=new Image();im.src=url;await im.decode();m.width=im.naturalWidth;m.height=im.naturalHeight;m.frames=[shot(im,m.width,m.height)];
+  }else if(file.type.startsWith("video/")){
+   m.kind="video";const v=document.createElement("video");v.muted=true;v.preload="auto";v.src=url;await once(v,"loadedmetadata");
+   m.width=v.videoWidth;m.height=v.videoHeight;m.duration=+v.duration.toFixed(1);
+   for(const p of[.1,.35,.6,.85]){v.currentTime=Math.max(0,Math.min(v.duration*p,v.duration-.1));await once(v,"seeked");m.frames.push(shot(v,m.width,m.height))}
+   if(file.size<40e6){try{m.audio=await analyseAudio(file)}catch{}}
+  }else if(file.type.startsWith("audio/")){
+   m.kind="music";m.audio=await analyseAudio(file);m.duration=m.audio.duration;
+  }else throw new Error("Use a photo, video or audio file");
+  MEDIA=m;$("dropText").textContent=`${m.kind}: ${file.name}`+(m.duration?` · ${m.duration}s`:"")+(m.width?` · ${m.width}x${m.height}`:"")+(m.audio?` · ~${m.audio.bpm} BPM`:"")+" (tap to change)";
+  if(m.frames[0]){const i=document.createElement("img");i.src=m.frames[0];pv.appendChild(i)}
+ }catch(e){$("dropText").textContent=e.message+". Tap to choose another file."}
+ $("go").disabled=false;
+}
+const fi=$("file");
+$("drop").onclick=e=>{if(e.target!==fi)fi.click()};
+$("drop").ondragover=e=>e.preventDefault();
+$("drop").ondrop=e=>{e.preventDefault();if(e.dataTransfer.files[0])load(e.dataTransfer.files[0])};
+fi.onchange=()=>{if(fi.files[0])load(fi.files[0])};
+try{$("timezone").value=Intl.DateTimeFormat().resolvedOptions().timeZone}catch{}
+
+function card(title,copy){
+ const c=document.createElement("div");c.className="card";
+ const h=document.createElement("div");h.className="hd";
+ const t=document.createElement("h2");t.textContent=title;h.appendChild(t);
+ if(copy!=null){const b=document.createElement("button");b.className="copy";b.textContent="Copy";
+  b.onclick=async()=>{try{await navigator.clipboard.writeText(copy);b.textContent="Copied"}catch{b.textContent="Select and copy"}setTimeout(()=>b.textContent="Copy",1500)};h.appendChild(b)}
+ c.appendChild(h);return c;
+}
+function render(r){
+ const out=$("out");out.textContent="";
+ const top=document.createElement("p");top.className="note";
+ top.textContent=`${r.platform} · ${r.source==="ai"?"AI-generated":"template mode (add an API key for AI output)"}`;
+ out.appendChild(top);
+ if(r.detected){const c=card("What I found in your content",null);const p=document.createElement("p");p.className="val";p.textContent=r.detected;c.appendChild(p);out.appendChild(c)}
+ if(r.score){const c=card("Quick score",null);const p=document.createElement("p");p.className="val";p.textContent=`Hook ${r.score.hook}/10 · Clarity ${r.score.clarity}/10\n${r.score.notes||""}`;c.appendChild(p);out.appendChild(c)}
+ (r.fields||[]).forEach(f=>{const c=card(f.label,f.value);const p=document.createElement("p");p.className="val";p.textContent=f.value;c.appendChild(p);out.appendChild(c)});
+ const tc=card("Best times to upload ("+(r.timezone||"audience local time")+")",null);
+ (r.times||[]).forEach(s=>{const d=document.createElement("div");d.className="slot";
+  const a=document.createElement("div");a.className="day";const b=document.createElement("b");b.textContent=s.day;const t=document.createElement("span");t.textContent=s.time;a.append(b,t);
+  const w=document.createElement("div");w.textContent=s.why;d.append(a,w);tc.appendChild(d)});
+ if(r.frequency){const n=document.createElement("p");n.className="note";n.textContent="Suggested rhythm: "+r.frequency+". These are starting points; check your own analytics after 2 to 3 weeks.";tc.appendChild(n)}
+ out.appendChild(tc);
+ if((r.tips||[]).length){const c=card("Tips for this post",null);const u=document.createElement("ul");r.tips.forEach(x=>{const l=document.createElement("li");l.textContent=x;u.appendChild(l)});c.appendChild(u);out.appendChild(c)}
+ out.scrollIntoView({behavior:"smooth"});
+}
+$("go").onclick=async()=>{
+ const topic=$("topic").value.trim();
+ if(!topic&&!MEDIA){$("status").className="err";$("status").textContent="Upload a file or add a short note first.";return}
+ $("go").disabled=true;$("status").className="note";$("status").textContent="Analysing your content…";
+ try{
+  const r=await fetch("/api/analyze",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...S,topic,media:MEDIA,audience:$("audience").value.trim()||"general audience",timezone:$("timezone").value.trim()||"UTC",language:$("language").value.trim()||"English"})});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||"Request failed");
+  render(d);$("status").textContent="";
+ }catch(e){$("status").className="err";$("status").textContent=e.message}
+ $("go").disabled=false;
+};
+</script>
+</body>
+</html>
